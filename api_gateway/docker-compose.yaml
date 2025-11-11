@@ -1,0 +1,75 @@
+version: "3.8"
+
+# API Gateway compose file template.
+# Adjust ports, environment values and service names to match your project properties files.
+# If you have a Dockerfile in this folder that produces an executable fat jar at /app/app.jar,
+# the api_gateway service below will run it. Otherwise change `build`/`image`/command accordingly.
+
+services:
+    api_gateway:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: api_gateway:latest
+        container_name: api_gateway
+        ports:
+            - "${API_GATEWAY_PORT:-8080}:8080"
+        env_file:
+            - .env                # optional: include environment overrides in .env (KEY=VALUE)
+        environment:
+            # Spring Boot profile (matches spring.profiles.active in properties)
+            - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-default}
+
+            # Example integration points — replace with values from your application.properties/application.yml
+            # If you use a Spring Config Server:
+            - SPRING_CONFIG_IMPORT=${SPRING_CONFIG_IMPORT:-optional:configserver:http://config-server:8888}
+
+            # If you use a service registry (Eureka)
+            - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=${EUREKA_CLIENT_SERVICEURL_DEFAULTZONE:-http://eureka:8761/eureka/}
+
+            # Datasource examples (if the gateway needs DB access; remove if not needed)
+            - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:postgresql://db:5432/mydb}
+            - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:-user}
+            - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-pass}
+
+            # JVM tuning
+            - JAVA_OPTS=${JAVA_OPTS:-"-Xms128m -Xmx512m"}
+
+        # Command assumes the built image / Dockerfile places the jar at /app/app.jar.
+        # If your Dockerfile already sets an ENTRYPOINT, remove `command`.
+        command: ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+
+        volumes:
+            - ./logs:/app/logs        # optional: store logs on host
+        restart: unless-stopped
+        depends_on:
+            # Uncomment depends_on entries only if you run those services in this compose file
+            - config-server
+            - eureka
+        networks:
+            - backend
+
+# Optional support services. Uncomment / modify if you run them locally in compose.
+# Replace image/build with your implementation if you have config-server/eureka projects.
+
+    config-server:
+        image: springio/config-server:latest # placeholder: replace with your image or build context
+        container_name: config-server
+        ports:
+            - "8888:8888"
+        environment:
+            - SPRING_PROFILES_ACTIVE=local
+        networks:
+            - backend
+
+    eureka:
+        image: springcloud/eureka:latest     # placeholder: replace with your image or build context
+        container_name: eureka
+        ports:
+            - "8761:8761"
+        networks:
+            - backend
+
+networks:
+    backend:
+        driver: bridge

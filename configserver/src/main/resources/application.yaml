@@ -1,0 +1,13 @@
+server:
+  port: 8085
+spring:
+  application:
+    name: CONFIG-SERVER
+
+# Spring Cloud Config Server Configuration which is most important
+  cloud:
+    config:
+      server:
+        git:
+          uri: https://github.com/Dhiraj706Sardar/cofig-server
+          clone-on-start: true
